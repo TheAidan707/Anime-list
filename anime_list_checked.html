@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101114">
+<title>My Anime List</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#191b21;--panel2:#22242c;--line:#30333d;--muted:#969baa;--text:#f3f4f7;--accent:#a78bfa;--accent2:#d7c8ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(760px,calc(100% - 30px));margin:42px auto}
+h1{margin:0;font-size:32px;letter-spacing:-.7px}
+.sub{margin:5px 0 24px;color:var(--muted)}
+form{display:flex;gap:9px;margin-bottom:18px}
+.search-wrap{position:relative;flex:1;min-width:0}
+input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:13px 14px;background:var(--panel);color:var(--text);font:inherit;outline:none}
+input:focus{border-color:var(--accent)}
+button{border:0;border-radius:10px;padding:0 18px;background:var(--accent);color:#171322;font:600 15px system-ui;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button:disabled{opacity:.55;cursor:not-allowed}
+.suggestions{position:absolute;z-index:5;top:calc(100% + 6px);left:0;right:0;max-height:390px;overflow:auto;background:#20222a;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 35px #0008}
+.suggestion{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;background:transparent;color:var(--text);text-align:left;border-radius:0;border-bottom:1px solid var(--line);font:inherit}
+.suggestion:last-child{border-bottom:0}
+.suggestion:hover{background:#30313d;filter:none}
+.suggestion img{width:42px;height:58px;object-fit:cover;border-radius:5px;background:#30313d;flex:none}
+.suggestion-copy{min-width:0;display:block}
+.suggestion-title{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suggestion-meta{display:block;color:var(--muted);font-size:12px}
+.hint{margin:-9px 2px 18px;color:var(--muted);font-size:12px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 2px 11px;color:var(--muted);font-size:13px}
+.filters{display:flex;gap:4px;flex-wrap:wrap}
+.filters button{padding:7px 10px;background:transparent;color:var(--muted);font-size:13px}
+.filters button.active{background:#292536;color:var(--accent2)}
+ul{list-style:none;padding:0;margin:0}
+.anime-card{display:flex;gap:13px;padding:12px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.poster{width:76px;height:108px;flex:none;object-fit:cover;border-radius:7px;background:var(--panel2)}
+.poster-placeholder{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-align:center}
+.details{min-width:0;flex:1}
+.anime-title{font-weight:650;line-height:1.3;overflow-wrap:anywhere;margin:2px 0 8px}
+.card-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select,.episode-input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--panel2);color:var(--text);font:13px system-ui}
+.episode-row{display:flex;align-items:center;gap:7px;margin-top:9px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.episode-input{width:65px;text-align:center}
+.ep-btn{width:29px;height:29px;padding:0;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-size:17px}
+.remove{margin-left:auto;padding:5px 8px;background:transparent;color:var(--muted);font-size:19px;line-height:1}
+.remove:hover{color:#ff9b9b;filter:none}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.status-note{font-size:11px;color:var(--muted);margin-top:5px}
+footer{margin-top:16px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:480px){main{margin:30px auto}h1{font-size:28px}.anime-card{gap:10px;padding:10px}.poster{width:65px;height:94px}.card-controls select{max-width:100%}form button{padding:0 14px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>My Anime List</h1>
+  <p class="sub">Your anime, your progress, all in one place.</p>
+  <form id="addForm" autocomplete="off">
+    <div class="search-wrap">
+      <input id="titleInput" type="text" placeholder="Search an anime title..." maxlength="120" aria-label="Search anime title">
+      <div id="suggestions" class="suggestions" hidden></div>
+    </div>
+    <button id="addButton" type="submit">Add</button>
+  </form>
+  <p class="hint">Start typing to search anime titles. Choose a suggestion, then press Add.</p>
+  <div class="toolbar">
+    <span id="count">0 anime</span>
+    <div class="filters" aria-label="Filter list">
+      <button type="button" class="active" data-filter="all">All</button>
+      <button type="button" data-filter="planning">Planning to Watch</button>
+      <button type="button" data-filter="watching">Watching</button>
+      <button type="button" data-filter="finished">Finished</button>
+    </div>
+  </div>
+  <ul id="animeList" hidden></ul>
+  <div id="empty" class="empty">Your list is empty. Search for an anime above.</div>
+  <footer>Anime search needs an internet connection. Your list saves in this browser.</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const KEY='simple-anime-list-v3';
+  const OLD_KEYS=['simple-anime-list-v2','simple-anime-list-v1'];
+  const labels={planning:'Planning to Watch',watching:'Watching',finished:'Finished'};
+  const $=id=>document.getElementById(id);
+  const form=$('addForm'), input=$('titleInput'), suggestions=$('suggestions'), list=$('animeList'), empty=$('empty'), count=$('count'), addButton=$('addButton'), hint=document.querySelector('.hint');
+  let items=[],filter='all',results=[],selected=null,searchTimer=null,requestNumber=0;
+
+  function load(){
+    try{
+      let raw=localStorage.getItem(KEY);
+      if(!raw){for(const old of OLD_KEYS){raw=localStorage.getItem(old);if(raw)break;}}
+      const parsed=JSON.parse(raw||'[]');
+      if(Array.isArray(parsed)) items=parsed.map((x,i)=>({
+        id:String(x.id??(Date.now()+i)),
+        title:String(x.title??'').trim(),
+        image:x.image||x.poster||'',
+        total:Number.isFinite(Number(x.total))&&Number(x.total)>0?Number(x.total):(Number.isFinite(Number(x.episodes))&&Number(x.episodes)>0?Number(x.episodes):null),
+        current:Math.max(0,Number(x.current??x.progress??0)||0),
+        status:['planning','watching','finished'].includes(x.status)?x.status:(x.done?'finished':'planning')
+      })).filter(x=>x.title);
+    }catch{items=[];}
+    save();
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(items));}catch(e){console.warn('Could not save list',e);}}
+  function closeSuggestions(){suggestions.hidden=true;suggestions.replaceChildren();}
+  function showSuggestions(data,message){
+    suggestions.replaceChildren();results=data||[];
+    if(message){const p=document.createElement('div');p.style.cssText='padding:12px;color:#969baa;font-size:13px';p.textContent=message;suggestions.append(p);suggestions.hidden=false;return;}
+    if(!results.length){closeSuggestions();return;}
+    results.forEach((anime,index)=>{
+      const b=document.createElement('button');b.type='button';b.className='suggestion';
+      const img=document.createElement('img');img.src=anime.images?.jpg?.image_url||'';img.alt='';img.loading='lazy';
+      img.onerror=()=>{img.style.visibility='hidden';};
+      const copy=document.createElement('span');copy.className='suggestion-copy';
+      const title=document.createElement('span');title.className='suggestion-title';title.textContent=anime.title||'Untitled';
+      const meta=document.createElement('span');meta.className='suggestion-meta';
+      const type=anime.type||'Anime',year=anime.year||anime.aired?.prop?.from?.year;
+      meta.textContent=[type,year,anime.episodes?`${anime.episodes} episodes`:'Episode count unknown'].filter(Boolean).join(' · ');
+      copy.append(title,meta);b.append(img,copy);
+      b.addEventListener('click',()=>chooseAnime(index));
+      suggestions.append(b);
+    });
+    suggestions.hidden=false;
+  }
+  function chooseAnime(index){
+    const a=results[index];if(!a)return;
+    selected={mal_id:a.mal_id,title:a.title,image:a.images?.jpg?.large_image_url||a.images?.jpg?.image_url||'',total:a.episodes||null};
+    input.value=a.title;closeSuggestions();input.focus();
+  }
+  async function searchAnime(query){
+    const current=++requestNumber;
+    if(query.length<2){closeSuggestions();return;}
+    showSuggestions([], 'Searching anime...');
+    try{
+      const url='https://api.jikan.moe/v4/anime?q='+encodeURIComponent(query)+'&limit=7&sfw=true&order_by=popularity&sort=asc';
+      const response=await fetch(url);
+      if(!response.ok)throw new Error('Search temporarily unavailable');
+      const json=await response.json();
+      if(current!==requestNumber||input.value.trim()!==query)return;
+      showSuggestions((json.data||[]).filter(a=>a.title));
+    }catch(err){
+      if(current===requestNumber)showSuggestions([], 'Could not load suggestions. Check your connection or add the title manually.');
+    }
+  }
+  input.addEventListener('input',()=>{
+    selected=null;clearTimeout(searchTimer);
+    const q=input.value.trim();
+    if(q.length<2){closeSuggestions();return;}
+    searchTimer=setTimeout(()=>searchAnime(q),400);
+  });
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Escape')closeSuggestions();
+    if(e.key==='ArrowDown'&&!suggestions.hidden){const first=suggestions.querySelector('button');if(first){e.preventDefault();first.focus();}}
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))closeSuggestions();});
+
+  function addAnime(){
+    const title=(selected?.title||input.value).trim();
+    if(!title)return;
+    const exists=items.some(x=>x.title.toLowerCase()===title.toLowerCase());
+    if(exists){hint.textContent='That anime is already on your list.';closeSuggestions();return;}
+    items.push({id:(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())),title,image:selected?.image||'',total:selected?.total||null,current:0,status:'planning'});
+    save();input.value='';selected=null;hint.textContent='Start typing to search anime titles. Choose a suggestion, then press Add.';closeSuggestions();render();input.focus();
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();addAnime();});
+
+  function render(){
+    list.replaceChildren();
+    const visible=items.filter(x=>filter==='all'||x.status===filter);
+    list.hidden=visible.length===0;empty.hidden=visible.length!==0;
+    empty.textContent=items.length===0?'Your list is empty. Search for an anime above.':'Nothing in this section yet.';
+    count.textContent=`${items.length} anime · ${items.filter(x=>x.status==='finished').length} finished`;
+    for(const item of visible){
+      const li=document.createElement('li');li.className='anime-card';
+      if(item.status==='finished')li.classList.add('finished');
+      const poster=item.image?document.createElement('img'):document.createElement('div');
+      poster.className='poster'+(item.image?'':' poster-placeholder');
+      if(item.image){poster.src=item.image;poster.alt=item.title+' cover';poster.loading='lazy';poster.onerror=()=>{poster.replaceWith(makePlaceholder());};}
+      else poster.textContent='No cover';
+      const details=document.createElement('div');details.className='details';
+      const title=document.createElement('div');title.className='anime-title';title.textContent=item.title;
+      const controls=document.createElement('div');controls.className='card-controls';
+      const status=document.createElement('select');status.setAttribute('aria-label','Anime status');
+      Object.entries(labels).forEach(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;status.append(o);});
+      status.value=item.status;
+      status.addEventListener('change',()=>{item.status=status.value;if(item.status==='finished'&&item.total)item.current=item.total;save();render();});
+      controls.append(status);
+      const remove=document.createElement('button');remove.type='button';remove.className='remove';remove.textContent='×';remove.setAttribute('aria-label','Remove '+item.title);
+      remove.addEventListener('click',()=>{items=items.filter(x=>x.id!==item.id);save();render();});
+      controls.append(remove);
+      const epRow=document.createElement('div');epRow.className='episode-row';
+      const epLabel=document.createElement('span');epLabel.textContent='Episodes';
+      const minus=document.createElement('button');minus.type='button';minus.className='ep-btn';minus.textContent='−';minus.setAttribute('aria-label','Decrease episode');
+      const epInput=document.createElement('input');epInput.type='number';epInput.min='0';epInput.step='1';epInput.inputMode='numeric';epInput.className='episode-input';epInput.value=item.current;epInput.setAttribute('aria-label','Current episode for '+item.title);
+      const total=document.createElement('span');total.textContent='/ '+(item.total??'?');
+      const plus=document.createElement('button');plus.type='button';plus.className='ep-btn';plus.textContent='+';plus.setAttribute('aria-label','Increase episode');
+      const updateProgress=value=>{
+        let n=Math.max(0,Math.floor(Number(value)||0));
+        if(item.total)n=Math.min(n,item.total);
+        item.current=n;
+        if(item.total&&n===item.total&&n>0)item.status='finished';
+        else if(n>0&&item.status==='planning')item.status='watching';
+        save();render();
+      };
+      minus.addEventListener('click',()=>updateProgress(item.current-1));
+      plus.addEventListener('click',()=>updateProgress(item.current+1));
+      epInput.addEventListener('change',()=>updateProgress(epInput.value));
+      epRow.append(epLabel,minus,epInput,total,plus);
+      details.append(title,controls,epRow);
+      if(!item.total){const note=document.createElement('div');note.className='status-note';note.textContent='Total episode count unavailable — you can still track your progress.';details.append(note);}
+      li.append(poster,details);list.append(li);
+    }
+    document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
+  }
+  function makePlaceholder(){const d=document.createElement('div');d.className='poster poster-placeholder';d.textContent='No cover';return d;}
+  document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;render();}));
+  load();render();
+})();
+</script>
+</body>
+</html>
